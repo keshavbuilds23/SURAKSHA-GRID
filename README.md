@@ -1,201 +1,497 @@
 # SURAKSHA GRID (सुरक्षा ग्रिड)
-### NGO-Focused Disaster Preparedness, Risk Intelligence and Response Coordination Platform
-**Project for WHYCODE4U HACKATHON 2026**
+
+### Offline-First Disaster Preparedness, Risk Intelligence & Response Coordination Platform
+
+**WHYCODE4U Hackathon 2026**
+
+[Overview](#overview) · [Features](#key-features) · [Architecture](#system-architecture) · [Workflow](#operational-workflow) · [Installation](#getting-started) · [Evaluation](#evaluation-guide)
 
 ---
 
-> [!IMPORTANT]
-> **HACKATHON PROTOTYPE NOTICE & SIMULATION DISCLAIMER**
-> SURAKSHA GRID is an engineering prototype developed exclusively for the **WHYCODE4U Hackathon 2026**. 
-> - All disaster scenarios, geographic coordinates, incident descriptions, and flood operational datasets used in this repository are **STRICTLY SIMULATED** (modeled around representative scenarios in the Brahmaputra River Basin, Assam).
-> - This project does **NOT** claim active integration with government emergency authorities (e.g., NDRF, SDRF, ASDMA), does not provide real-time automated dispatch of emergency services, does not provide satellite-derived hydrological flood prediction, does not bundle offline street-level raster tile packages, and must **never** be used as a primary life-safety or evacuation system in a live disaster.
+> **Prototype & Simulation Disclaimer**
+>
+> Suraksha Grid is an engineering prototype developed for WHYCODE4U Hackathon 2026. Its disaster scenarios, geographic coordinates, incident reports and operational datasets are simulated, using representative scenarios inspired by the Brahmaputra River Basin in Assam.
+>
+> The platform is not connected to government emergency authorities, does not dispatch real emergency services, and does not provide operational flood forecasting or guaranteed evacuation guidance. It must not be used as a primary life-safety system during an actual disaster.
 
 ---
 
-## 1. Project Overview
+## 1. Overview
 
-During major monsoon floods, communication networks (cellular towers, fiber backhauls, and electrical grids) suffer widespread failures. Vulnerable citizens and field volunteers on the ground are cut off from district emergency operations centers. When sporadic connectivity flickers back, dispatch centers face an avalanche of unverified rumors, stale requests, and duplicate calls that overwhelm rescue coordinators.
+During large-scale disasters, particularly monsoon floods, damaged communication infrastructure can disconnect affected communities and field volunteers from emergency coordination teams.
 
-**SURAKSHA GRID** is an offline-first disaster response coordination system built to solve this critical last-mile breakdown. Designed with a strict **"Human-in-the-Loop"** philosophy, it empowers local volunteers and citizens to log geolocated or landmark-referenced distress reports without internet access. When a device momentarily regains connectivity, reports safely synchronize to an operational dashboard where human coordinators verify claims, resolve duplicate candidate suggestions, and atomically allocate rescue resources.
+Even when connectivity becomes available intermittently, response organizations may face another challenge: fragmented information, duplicate distress reports, unverified requests and limited visibility into available relief resources.
+
+**Suraksha Grid addresses this coordination gap.**
+
+It is an offline-first disaster response coordination platform designed to connect citizens, field volunteers, NGOs and response coordinators through a unified operational system.
+
+The platform enables users to record incidents with or without internet connectivity, synchronize reports when connectivity becomes available, verify incoming information, prioritize incidents and coordinate the allocation of available relief resources.
+
+Its core principle is simple:
+
+**Technology should improve disaster response coordination while keeping critical operational decisions under human control.**
+
+## 2. The Problem We Address
+
+Disaster response operations frequently encounter five interconnected challenges:
+
+- **Communication disruption:** Connectivity failures prevent affected communities and field teams from consistently communicating with response coordinators.
+- **Fragmented reporting:** Incident information arrives through multiple channels, creating inconsistent and duplicated records.
+- **Unverified information:** Coordinators must distinguish genuine distress reports from inaccurate, outdated or misleading information.
+- **Resource visibility:** NGOs and relief organizations may lack a unified view of available equipment, supplies and operational capabilities.
+- **Coordination inefficiency:** Without structured incident tracking and resource allocation, response operations become difficult to monitor and audit.
+
+Suraksha Grid provides a structured coordination workflow to address these challenges.
+
+## 3. Key Features
+
+### 3.1 Offline-First Incident Reporting
+
+- Record disaster incidents without an active internet connection.
+- Capture hazard categories, landmarks, coordinates and affected population estimates.
+- Store pending reports locally using IndexedDB.
+- Synchronize queued reports when connectivity becomes available.
+- Support fault-tolerant partial batch synchronization.
+
+### 3.2 Incident Verification & Triage
+
+- Incoming reports initially receive a `PENDING` verification status.
+- Authorized coordinators can verify or reject submitted incidents.
+- Server-side rules calculate operational severity.
+- Coordinators can manually escalate severity with mandatory justification.
+- Potential duplicate reports are identified for human review.
+- Conflicting idempotency requests are rejected without overwriting original records.
+
+### 3.3 NGO Network Management
+
+- Register and manage partner NGO profiles.
+- Maintain organizational dossiers and staging depot information.
+- Track equipment inventory and operational capabilities.
+- Conduct structured NGO verification through five audit criteria.
+- Manage the transition of verified organizations from simulated to operational status.
+
+### 3.4 Explainable NGO Recommendation Engine
+
+Suraksha Grid includes a multi-criteria recommendation engine to help coordinators identify potentially suitable NGO partners for an incident.
+
+The recommendation system evaluates:
+
+- Organizational capabilities.
+- Availability of relevant resources.
+- Distance to staging depots.
+- Operational verification status.
+- Other configured matching criteria.
+
+It provides composite scores and supporting explanations to help coordinators understand recommendations.
+
+The system supports both simulated demonstration matching and operational-data-based matching modes.
+
+Recommendations remain advisory and do not independently authorize deployments.
+
+### 3.5 Resource Allocation & Inventory Management
+
+- Monitor available relief resources.
+- Allocate boats, medical rations and water purification kits.
+- Prevent allocations to unverified incidents.
+- Use atomic database transactions for allocation operations.
+- Restore inventory for eligible undispatched cancellations.
+- Require physical depot check-in before restoring resources from in-transit cancellations.
+
+### 3.6 Incident Tracking & Auditability
+
+- Maintain incident status histories.
+- Record verification decisions and severity adjustments.
+- Track resource allocation, cancellation and return events.
+- Maintain an immutable operational event history.
+- Provide coordinators with a traceable record of important decisions.
+
+### 3.7 Interactive Disaster Map
+
+- Display geographic incident information using MapLibre GL JS.
+- Represent operational information through GeoJSON.
+- Use public map tiles when online.
+- Provide bundled geographic boundary data as a limited offline fallback.
+
+The offline map fallback does not include a complete offline street-map tile repository.
 
 ---
 
-## 2. Core Operational Workflow
+## 4. Operational Workflow
 
-SURAKSHA GRID enforces a resilient five-stage coordination loop:
+Suraksha Grid follows a five-stage, human-supervised coordination process.
 
+```text
+  REPORT
+    |
+    v
+  VERIFY
+    |
+    v
+  PRIORITIZE
+    |
+    v
+  ALLOCATE
+    |
+    v
+  TRACK
 ```
-[ REPORT ] ──────► [ VERIFY ] ──────► [ PRIORITIZE ] ──────► [ ALLOCATE ] ──────► [ TRACK ]
-Citizen/Volunteer   Human Dispatcher    Server Severity       Atomic Ledger       Status & Event
-Logs Incident       Validates Ground    & Canonical Dedupe    Dispatches / Cancels Timeline Updated
-(Online or Offline) Reality             Grouping              Kits & Boats        to Resolution
-```
 
-1. **REPORT:** Citizens or field volunteers capture incident details (hazard type, landmark, coordinates, affected people, optional subjective urgency) in an offline-capable Progressive Web Application (PWA) backed by browser IndexedDB.
-2. **VERIFY:** Reports entering the system arrive with `PENDING` verification status. Human coordinators must inspect and transition them to `VERIFIED` or `REJECTED` via a dedicated verification endpoint. Resources cannot be dispatched to unverified incidents.
-3. **PRIORITIZE:** Operational `severity` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) is calculated on the server using deterministic rules upon ingest, and can be manually escalated by coordinators via a dedicated `/severity` endpoint with mandatory justification logging. Canonical duplicate candidates (`primary_id < candidate_id`) alert coordinators without automatic merges. Idempotency guarantees safe replays, while conflicting payloads trigger an explicit `IDEMPOTENCY_CONFLICT` so original reports are never overwritten.
-4. **ALLOCATE & CANCEL:** Coordinators view live inventory (rescue boats, medical rations, water purification kits) and commit allocations via atomic database transactions (`ON DELETE RESTRICT`). Undispatched cancellations restore stock immediately; in-transit cancellations require physical depot check-in via `/return`, preventing double-restoration or inventory drift.
-5. **TRACK:** Every status change, verification decision, severity adjustment, and resource assignment/cancellation/return is written to an immutable audit event timeline (`incident_events`) for total operational transparency.
+**Stage 1 — Report**
+
+Citizens and volunteers submit incident reports through the Progressive Web Application. Reports can be captured offline and stored locally.
+
+**Stage 2 — Verify**
+
+Incoming reports enter the system with a pending verification status. Authorized coordinators review the available information and determine whether an incident should be verified or rejected.
+
+**Stage 3 — Prioritize**
+
+The backend calculates operational severity using deterministic rules. Coordinators can manually escalate severity with a recorded justification. Potential duplicates are surfaced for human assessment rather than automatically merged.
+
+**Stage 4 — Allocate**
+
+Coordinators inspect available inventory and allocate resources to verified incidents. Database transactions maintain allocation consistency and prevent invalid inventory operations.
+
+**Stage 5 — Track**
+
+Incident updates, verification decisions and resource operations are recorded in an auditable event timeline until the incident reaches its final status.
 
 ---
 
-## 3. System Architecture & Tech Stack
+## 5. System Architecture
 
-SURAKSHA GRID is engineered with lightweight, resilient, and deterministic technologies optimized for rapid deployment and high reliability under degraded conditions:
+Suraksha Grid uses a modular architecture built around a React frontend, a Node.js backend and a transactional SQLite database.
 
-| Layer | Technology | Key Responsibility |
+| Layer | Technology | Responsibility |
 |---|---|---|
-| **Frontend UI** | React 18, Vite, TypeScript | Fast, type-safe, reactive interface on port `5173` with responsive disaster dashboard |
-| **Interactive Map** | MapLibre GL JS + GeoJSON | Dual-mode: Streams public tiles online; falls back to bundled GeoJSON boundaries on neutral grid offline |
-| **Offline Engine** | IndexedDB (`idb`) & Service Worker | Persistent client queueing, offline caching, and fault-tolerant partial batch sync |
-| **Backend API** | Node.js, Express | Modular REST service on port **`5000`** (`/api/v1`) with role middleware, rate limits, and DTO redaction |
-| **Data Validation** | Zod | Strict schema validation sharing contracts across client and server boundaries |
-| **Database Engine** | SQLite (`better-sqlite3`) | In-process ACID engine with `WAL` mode, `PRAGMA busy_timeout = 5000`, and `ON DELETE RESTRICT` constraints |
-| **Security & Auth** | JWT (`jsonwebtoken`) & `bcryptjs` | Role-based authorization (`citizen`, `volunteer`, `coordinator`, `admin`) and salt hashing |
-| **Deployment Target** | Local-First Orchestration (Ports 5173 / 5000) | Guaranteed zero-failure local demo on `localhost:5173` and `localhost:5000`; cloud hosting secondary |
+| Frontend | React 18, Vite, TypeScript | Responsive application interface |
+| Mapping | MapLibre GL JS, GeoJSON | Geographic incident visualization |
+| Offline storage | IndexedDB, idb | Local report persistence and synchronization |
+| Backend | Node.js, Express | REST API and operational business logic |
+| Validation | Zod | Request and data validation |
+| Database | SQLite, better-sqlite3 | Transactional data persistence |
+| Authentication | JWT, bcryptjs | Authentication and role-based access |
+| Background capabilities | Service Worker | Offline caching and application support |
+
+### Architecture Overview
+
+```text
++--------------------------------------+
+|           CLIENT APPLICATION         |
+|                                      |
+|  React + TypeScript + Vite           |
+|                                      |
+|  Incident Reporting                  |
+|  Disaster Map                        |
+|  NGO Network                         |
+|  Coordinator Dashboard               |
+|                                      |
++------------------+-------------------+
+                   |
+                   v
++--------------------------------------+
+|          OFFLINE ENGINE              |
+|                                      |
+|  IndexedDB                           |
+|  Local Report Queue                  |
+|  Service Worker                      |
+|  Partial Batch Synchronization       |
++------------------+-------------------+
+                   |
+             Connectivity
+                   |
+                   v
++--------------------------------------+
+|             BACKEND API              |
+|                                      |
+|  Node.js + Express                   |
+|                                      |
+|  Authentication & RBAC               |
+|  Incident Management                 |
+|  Verification & Severity             |
+|  NGO Management                      |
+|  Recommendation Engine               |
+|  Resource Allocation                 |
+|  Audit Events                        |
++------------------+-------------------+
+                   |
+                   v
++--------------------------------------+
+|            DATABASE                  |
+|                                      |
+|  SQLite                              |
+|  Transactional Operations            |
+|  WAL Mode                            |
+|  Inventory Consistency               |
+|  Incident Event History              |
++--------------------------------------+
+```
+
+### Backend API
+
+The backend exposes a versioned REST API under:
+
+`/api/v1`
+
+It implements authentication, role-based access control, request validation, rate limiting and response-data redaction.
+
+### Database & Consistency
+
+SQLite is configured with:
+
+- Write-Ahead Logging (WAL) mode.
+- A database busy timeout of 5000 milliseconds.
+- Transactional resource allocation.
+- Referential integrity constraints.
+- `ON DELETE RESTRICT` where required to protect operational records.
 
 ---
 
-## 4. Architectural Boundaries & Project Scope
+## 6. User Roles & Access Control
 
-### What SURAKSHA GRID IS:
-- A targeted, lightweight incident intake, triage, and resource allocation coordination console.
-- A functional demonstration of resilient offline data queuing and fault-tolerant partial batch synchronization.
-- A deterministic decision-support tool ensuring coordinators retain full oversight, server-calculated severity, and human verification.
-- A privacy-respecting platform enforcing backend DTO redaction for public views.
-- A standardized local-first system configured strictly on port 5000 (backend) and port 5173 (frontend).
+Suraksha Grid implements role-based access control.
 
-### What SURAKSHA GRID IS NOT (Explicit Exclusions):
-- ❌ **Not a satellite imagery analyzer:** No raw radar (SAR) or optical satellite water-masking computations.
-- ❌ **Not a predictive hydrological model:** No runoff forecasting, dam-break simulations, or predictive flood depth modeling.
-- ❌ **Not an automated routing engine:** No guaranteed safe-evacuation turn-by-turn road navigation.
-- ❌ **Not an offline street-tile repository:** Offline map uses bundled district vector boundaries, not multi-gigabyte street map tile caches.
-- ❌ **Not a live fleet telemetry tracker:** No real-time GPS beacon hardware tracking on physical rescue boats or ambulances.
-- ❌ **Not an official government integration:** No real-time wire into 112, NDRF, or state disaster portals.
-- ❌ **Not an autonomous AI dispatcher:** AI is strictly auxiliary (if used at all) and never takes independent operational actions.
+| Role | Primary responsibilities |
+|---|---|
+| Public / Citizen | Submit incident reports and access permitted public information |
+| Volunteer | Submit and synchronize field reports |
+| Coordinator | Verify incidents, manage NGOs and coordinate resource allocation |
+| Admin | Administrative management and privileged system operations |
+
+Access to sensitive operational information is restricted according to authorization rules. Public responses use data-transfer-object redaction to prevent unnecessary exposure of citizen and contact information.
 
 ---
 
-## 5. Role of Artificial Intelligence (Gemini Integration Policy)
+## 7. Artificial Intelligence Policy
 
-1. **Optional & Non-Blocking:** The core application operates 100% deterministically without requiring Gemini or external AI APIs.
-2. **Strictly Advisory:** If enabled during stretch time, Gemini is restricted to non-critical text parsing (e.g., standardizing verbose descriptions or suggesting report categories).
-3. **No Autonomous Decision-Making:** AI is strictly forbidden from independently changing incident verification status, adjusting severity, dismissing duplicates, or triggering resource allocation.
-4. **Zero Hallucination Tolerance:** The system will never ask an AI model to invent emergency numbers, survivor names, or casualty estimates.
+AI is optional and non-essential to the core operational workflow.
+
+If Gemini integration is enabled, its role is limited to advisory text-processing tasks such as:
+
+- Suggesting standardized incident categories.
+- Structuring unorganized incident descriptions.
+- Assisting with non-critical text interpretation.
+
+AI is not authorized to:
+
+- Verify or reject incident reports.
+- Independently change incident severity.
+- Merge or dismiss duplicate reports.
+- Allocate or cancel emergency resources.
+- Invent survivor information, emergency contacts or casualty figures.
+
+All critical operational decisions remain under authorized human supervision.
+
+The application must remain functional without external AI services.
 
 ---
 
-## 6. Quick Start & Judge Evaluation Guide
+## 8. Technical Scope & Limitations
 
-Follow these steps to run the complete stack locally and evaluate all coordinator workflows.
+### What Suraksha Grid Provides
 
-### 6.1 Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **Package Manager**: `npm`
+- Offline-capable incident reporting.
+- Local report persistence and synchronization.
+- Human-controlled incident verification.
+- Deterministic severity assessment.
+- NGO registration and capability management.
+- Explainable NGO recommendations.
+- Transactional resource allocation.
+- Operational audit trails.
+- Geographic incident visualization.
+
+### What Suraksha Grid Does Not Provide
+
+The following capabilities are outside the current prototype scope:
+
+- Satellite imagery analysis or SAR-based flood detection.
+- Predictive hydrological modelling or flood-depth forecasting.
+- Automated safe-evacuation route generation.
+- Complete offline street-level map tiles.
+- Live GPS telemetry from physical rescue fleets.
+- Direct integration with NDRF, SDRF, ASDMA or emergency helplines.
+- Automated emergency dispatch.
+- Autonomous AI-driven operational decisions.
+
+These boundaries are intentional and distinguish implemented prototype capabilities from potential future development.
 
 ---
 
-### 6.2 Installation & Server Startup
+## 9. Getting Started
 
-#### Step 1: Start Backend (Port 5000)
+### Prerequisites
+
+- Node.js v18.0.0 or later.
+- npm.
+- Git.
+
+### 9.1 Clone the Repository
+
+```bash
+git clone <YOUR_REPOSITORY_URL>
+cd SURAKSHA-GRID
+```
+
+### 9.2 Configure the Backend
+
 ```bash
 cd backend
-cp .env.example .env            # Sets NODE_ENV=development and dev configuration
 npm install
-npm run provision:coordinator   # Provisions local SQLite db and evaluation coordinator
-npm run seed:demo               # Seeds demo NGO dossier (assam_relief_demo)
-npm run dev                     # Starts Express REST API at http://localhost:5000
 ```
 
-#### Step 2: Start Frontend (Port 5173) in a second terminal
+Create your local environment configuration:
+
 ```bash
-# In repository root:
-npm install
-npm run dev                     # Starts Vite React client at http://localhost:5173
+cp .env.example .env
 ```
 
----
+Configure the required environment variables, including development authentication settings.
 
-### 6.3 Local Evaluation Coordinator Credentials
-
-> [!NOTE]
-> **LOCAL DEMO CREDENTIALS ONLY**: These credentials are provided strictly for local hackathon judging and evaluation. In production deployments, coordinator accounts are provisioned exclusively through authorized command procedures and hashed using bcrypt.
-
-| Field | Evaluation Value | Notes |
-|---|---|---|
-| **Role** | `coordinator` | Full administrative verification and dispatch authority |
-| **Username** | `coord_assam_dev` | Case-insensitive identifier |
-| **Password** | `SurakshaDev@2026` | Configurable via `DEV_COORDINATOR_PASSWORD` env var |
-
----
-
-### 6.4 How to Sign In & Test Privileged Features
-
-1. Open **`http://localhost:5173`** in your browser.
-2. The UI starts in **Public Mode** (`Role: Public`) with read-only access and privacy-redacted citizen/contact data.
-3. Click **"Coordinator Sign In"** in the top navigation bar (or in the **NGO Network** tab).
-4. Enter `coord_assam_dev` and `SurakshaDev@2026`.
-5. Click **"Sign In as Coordinator"**. The top bar updates to **`Coordinator Active`**, unlocking:
-   - **Incident Triage (`/details` tab)**: Review ground truth and confirm incidents via the coordinator verification gate.
-   - **NGO Network (`/ngos` tab)**:
-     - Register new partner NGOs.
-     - Inspect partner dossiers and manage staging depots, equipment inventory, and certified capabilities.
-     - Conduct 5-D audit verifications (`DOCUMENTED_IN_DDMP`, `IDENTITY_VERIFIED`, `CURRENTLY_OPERATIONAL`, `AVAILABILITY_CONFIRMED`, `EQUIPMENT_INDEPENDENTLY_VERIFIED`).
-     - Promote verified NGOs from simulated to operational status.
-   - **Recommendation Engine (Phase 4.5)**:
-     - In Incident Triage, click **"Match Partner NGOs"** to run explainable multi-criteria matching.
-     - Toggle between **Live Operational Match** and **Demo Simulation Match**.
-     - Inspect composite scores $(0-100)$, distance to nearest depots, and full justification audit bullets.
-6. To sign out, click the **"Logout"** button in the header bar.
-
----
-
-### 6.5 Running Test Suites
+Provision the coordinator account and demo data:
 
 ```bash
-# Run complete backend integration test suite (86 tests covering auth, RBAC, NGOs, recommendations):
+npm run provision:coordinator
+npm run seed:demo
+```
+
+Start the backend:
+
+```bash
+npm run dev
+```
+
+Backend development server:
+
+`http://localhost:5000`
+
+### 9.3 Configure the Frontend
+
+Open a second terminal in the repository root:
+
+```bash
+npm install
+npm run dev
+```
+
+Frontend development server:
+
+`http://localhost:5173`
+
+### 9.4 Environment & Credential Security
+
+- Never commit `.env` files.
+- Never publish actual coordinator passwords or JWT secrets.
+- Use unique, locally configured development credentials.
+- Use secure secrets and appropriate deployment configurations outside local development.
+- Rotate any credentials that have previously been exposed publicly.
+
+---
+
+## 10. Evaluation Guide
+
+The following workflow is intended for hackathon judges and local prototype evaluation.
+
+1. Start the backend and frontend.
+2. Open `http://localhost:5173`.
+3. Explore the application in Public Mode.
+4. Sign in using the coordinator credentials provisioned locally through the backend setup process.
+5. Open the Incident Triage section.
+6. Inspect incoming reports and verify or reject them.
+7. Review incident severity and potential duplicate suggestions.
+8. Open the NGO Network section.
+9. Register and inspect partner NGO profiles.
+10. Review NGO verification criteria and operational capabilities.
+11. Test the NGO recommendation engine.
+12. Inspect resource availability and test eligible allocation and cancellation operations.
+13. Review incident event histories and audit records.
+14. Test offline report creation and synchronization by temporarily disconnecting network access.
+
+All evaluation scenarios and seeded operational data are simulated.
+
+---
+
+## 11. Testing & Quality Assurance
+
+The project includes automated backend tests and validation procedures for its core workflows.
+
+### Backend Integration Tests
+
+```bash
 cd backend
 npm test
+```
 
-# Run backend typecheck:
+### Backend Type Checking
+
+```bash
 npm run typecheck
+```
 
-# Build frontend production bundle:
+### Frontend Production Build
+
+```bash
 cd ..
 npm run build
 ```
 
----
-
-## 7. Project Documentation Index
-
-Detailed specifications are maintained in the [`docs/`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs) directory:
-
-- **AI Policy & Developer Guidelines:** [`AGENTS.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/AGENTS.md)
-- **Project Brief:** [`docs/PROJECT_BRIEF.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/PROJECT_BRIEF.md)
-- **Problem Analysis & Disaster Context:** [`docs/PROBLEM_ANALYSIS.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/PROBLEM_ANALYSIS.md)
-- **Feature Scope (In-Scope vs. Exclusions):** [`docs/FEATURE_SCOPE.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/FEATURE_SCOPE.md)
-- **Historical Data & Provenance Registry:** [`docs/data/HISTORICAL_DATA_PROVENANCE.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/data/HISTORICAL_DATA_PROVENANCE.md)
-- **NGO Network & Capability Model:** [`docs/ngo/NGO_NETWORK_MODEL.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/ngo/NGO_NETWORK_MODEL.md)
-- **7-Day Preparedness Protocol:** [`docs/preparedness/PREPAREDNESS_PROGRAMME.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/preparedness/PREPAREDNESS_PROGRAMME.md)
-- **Explainable Recommendation Methodology:** [`docs/recommendations/RECOMMENDATION_ENGINE.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/recommendations/RECOMMENDATION_ENGINE.md)
-- **Architecture Documentation:**
-  - System Architecture & Data Flows: [`docs/architecture/SYSTEM_ARCHITECTURE.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/architecture/SYSTEM_ARCHITECTURE.md)
-  - SQLite Database Schema & DDL: [`docs/architecture/DATABASE_SCHEMA.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/architecture/DATABASE_SCHEMA.md)
-  - REST API Contract (`/api/v1`): [`docs/architecture/API_CONTRACT.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/architecture/API_CONTRACT.md)
-  - Technology Stack & Trade-Off Analysis: [`docs/architecture/TECH_STACK.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/architecture/TECH_STACK.md)
-- **Development & Execution:**
-  - 24-Hour Execution Schedule: [`docs/development/24_HOUR_EXECUTION_PLAN.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/development/24_HOUR_EXECUTION_PLAN.md)
-  - Two-Developer Task Assignment: [`docs/development/TASK_ASSIGNMENT.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/development/TASK_ASSIGNMENT.md)
-  - Testing & Offline Validation Protocol: [`docs/development/TESTING_CHECKLIST.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/development/TESTING_CHECKLIST.md)
-- **Security & Privacy:**
-  - Security, Threat Model & RBAC: [`docs/security/SECURITY_CHECKLIST.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/security/SECURITY_CHECKLIST.md)
-- **Presentation & Pitch:**
-  - 3-Minute Live Demonstration Script: [`docs/presentation/DEMO_SCRIPT.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/presentation/DEMO_SCRIPT.md)
-  - 5-Minute Pitch Deck Structure: [`docs/presentation/PITCH_STRUCTURE.md`](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/docs/presentation/PITCH_STRUCTURE.md)
+The reported test suite covers authentication, authorization, NGO management and recommendation workflows. Test results should be verified against the current repository before claiming a specific passing-test count.
 
 ---
 
-## 8. License & Compliance
+## 12. Project Documentation
 
-This project is licensed under the terms of the [MIT License](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/LICENSE).
+Detailed technical documentation is maintained in the `docs/` directory.
+
+| Document | Description |
+|---|---|
+| `docs/PROJECT_BRIEF.md` | Project objectives and overview |
+| `docs/PROBLEM_ANALYSIS.md` | Problem context and disaster-response challenges |
+| `docs/FEATURE_SCOPE.md` | Implemented features and exclusions |
+| `docs/architecture/SYSTEM_ARCHITECTURE.md` | Architecture and data flows |
+| `docs/architecture/DATABASE_SCHEMA.md` | Database structure and constraints |
+| `docs/architecture/API_CONTRACT.md` | REST API specifications |
+| `docs/architecture/TECH_STACK.md` | Technology choices and trade-offs |
+| `docs/ngo/NGO_NETWORK_MODEL.md` | NGO network and capability model |
+| `docs/recommendations/RECOMMENDATION_ENGINE.md` | Recommendation methodology |
+| `docs/security/SECURITY_CHECKLIST.md` | Security and authorization controls |
+| `docs/preparedness/PREPAREDNESS_PROGRAMME.md` | Preparedness programme |
+| `docs/development/TESTING_CHECKLIST.md` | Testing and offline validation |
+| `docs/presentation/DEMO_SCRIPT.md` | Demonstration walkthrough |
+| `docs/presentation/PITCH_STRUCTURE.md` | Presentation structure |
+
+---
+
+## 13. Future Development
+
+Potential directions for future development include:
+
+- Integration with verified public disaster and weather data sources.
+- More comprehensive offline geographic datasets.
+- Improved NGO capability and availability synchronization.
+- Multi-district operational coordination.
+- Additional accessibility and multilingual support.
+- Secure integration with authorized disaster management systems.
+- Enhanced analytics for disaster preparedness and response planning.
+
+These are proposed development directions, not claims about current functionality.
+
+---
+
+## 14. License
+
+This project is distributed under the MIT License. See the [`LICENSE`](LICENSE) file for details.
+
+---
+
+## 15. Vision
+
+**Disaster response should not depend on perfectly functioning communication networks or fragmented organizational coordination.**
+
+Suraksha Grid aims to build a connected, resilient and accountable coordination ecosystem that helps communities, volunteers, NGOs and response teams work together more effectively.
+
+**One Network. Better Coordination. Stronger Communities.**
+
+---
+
+*Developed for WHYCODE4U Hackathon 2026.*
