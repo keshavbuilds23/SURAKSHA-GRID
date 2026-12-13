@@ -199,4 +199,3 @@ Detailed specifications are maintained in the [`docs/`](file:///C:/Users/Keshav/
 ## 8. License & Compliance
 
 This project is licensed under the terms of the [MIT License](file:///C:/Users/Keshav/OneDrive/Desktop/Timepass(Hackathon)/SURAKSHA-GRID/LICENSE).
-Developed for academic and competitive evaluation at the WHYCODE4U Hackathon 2026.
